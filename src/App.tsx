@@ -21,7 +21,6 @@ import {
   Radio,
   RefreshCw,
   RotateCcw,
-  Route,
   Search,
   Send,
   Settings,
@@ -234,7 +233,6 @@ export default function App() {
 
   // Globe Controls
   const [showSolar, setShowSolar] = useState(true);
-  const [showTracks, setShowTracks] = useState(true);
   const [zoomCommand, setZoomCommand] = useState<ZoomCommand | null>(null);
   const [focusedCity, setFocusedCity] = useState<Airport | null>(null);
   const [focusedCardReady, setFocusedCardReady] = useState(false);
@@ -694,7 +692,6 @@ export default function App() {
   const [wsUrl, setWsUrl] = useState('ws://localhost:8765');
   const [simStatus, setSimStatus] = useState<SimStatus>('OFFLINE');
   const [liveTelemetry, setLiveTelemetry] = useState<TelemetryPacket | null>(null);
-  const [liveTrail, setLiveTrail] = useState<{ lat: number; lon: number }[]>([]);
   const [flightPhase, setFlightPhase] = useState('PREFLIGHT');
   const [touchdownFpm, setTouchdownFpm] = useState<number | null>(null);
 
@@ -861,6 +858,12 @@ export default function App() {
     setReleaseSigned(false);
     setShowReleaseDoc(true);
     playClickSound(soundEnabledRef.current);
+    // Automatically open the SimBrief dispatch page for this flight.
+    window.open(
+      buildSimBriefUrl(flight, carrier, aircraft, simBriefPilotId),
+      '_blank',
+      'noopener,noreferrer'
+    );
   };
 
   const handleSignAndAccept = () => {
@@ -917,11 +920,6 @@ export default function App() {
   const processTelemetryPacket = useCallback(
     (pkt: TelemetryPacket) => {
       setLiveTelemetry(pkt);
-      setLiveTrail((prev) => {
-        const last = prev[prev.length - 1];
-        if (last && Math.hypot(last.lat - pkt.lat, last.lon - pkt.lon) < 0.01) return prev;
-        return [...prev.slice(-240), { lat: pkt.lat, lon: pkt.lon }];
-      });
 
       const ps = phaseStateRef.current;
       let nextPhase = 'PREFLIGHT';
@@ -1020,7 +1018,6 @@ export default function App() {
     }
     setSimStatus('OFFLINE');
     setLiveTelemetry(null);
-    setLiveTrail([]);
     setFlightPhase('PREFLIGHT');
     setTouchdownFpm(null);
     phaseStateRef.current = {
@@ -1084,7 +1081,6 @@ export default function App() {
       touchdownFpm: null,
     };
     setTouchdownFpm(null);
-    setLiveTrail([]);
     showToast(`Simulating ${target.callsign} (${target.origin.icao} → ${target.destination.icao})...`);
 
     let step = 0;
@@ -1443,9 +1439,7 @@ export default function App() {
         flight={displayedFlight}
         carrier={carrier}
         liveTelemetry={liveTelemetry}
-        liveTrail={liveTrail}
         showSolar={showSolar}
-        showTracks={showTracks}
         zoomCommand={zoomCommand}
         focusedCity={focusedCity}
         ofpWaypoints={matchingOfpWaypoints}
@@ -1637,16 +1631,6 @@ export default function App() {
             >
               <Sun className="w-3.5 h-3.5" />
               Solar
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowTracks((t) => !t)}
-              className={`px-2.5 py-1 rounded-xl text-[11px] font-medium flex items-center gap-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
-                showTracks ? 'apple-segmented-active text-white' : 'text-white/55 hover:text-white/90'
-              }`}
-            >
-              <Route className="w-3.5 h-3.5" />
-              Tracks
             </button>
           </div>
 

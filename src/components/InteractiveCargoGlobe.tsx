@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ALL_AIRPORTS,
   CARGO_HUBS,
-  GLOBAL_FREIGHT_CORRIDORS,
   NIGHT_CITY_LIGHTS,
   WORLD_POLYGONS,
 } from '../data/efbData';
@@ -34,9 +33,7 @@ interface InteractiveCargoGlobeProps {
   flight: CargoFlight | null;
   carrier: Carrier;
   liveTelemetry: TelemetryPacket | null;
-  liveTrail: { lat: number; lon: number }[];
   showSolar: boolean;
-  showTracks: boolean;
   zoomCommand: ZoomCommand | null;
   focusedCity: Airport | null;
   ofpWaypoints?: OfpWaypoint[] | null;
@@ -74,9 +71,7 @@ export function InteractiveCargoGlobe({
   flight,
   carrier,
   liveTelemetry,
-  liveTrail,
   showSolar,
-  showTracks,
   zoomCommand,
   focusedCity,
   ofpWaypoints,
@@ -292,7 +287,6 @@ export function InteractiveCargoGlobe({
       const cy = isDesktop ? h * 0.42 : h * 0.36;
       const R = Math.min(w, h) * 0.36 * st.zoom;
 
-      const hubMap = new Map(CARGO_HUBS.map((hb) => [hb.icao, hb]));
       const accent = carrier.theme.accent;
       const routeGlow = carrier.theme.routeGlow;
 
@@ -470,37 +464,6 @@ export function InteractiveCargoGlobe({
               ctx.fill();
             }
           }
-        }
-
-        // Global freight corridors
-        if (showTracks) {
-          ctx.save();
-          ctx.setLineDash([3, 5]);
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.13)';
-          ctx.lineWidth = 0.9;
-          for (const [oCode, dCode] of GLOBAL_FREIGHT_CORRIDORS) {
-            const o = hubMap.get(oCode);
-            const d = hubMap.get(dCode);
-            if (!o || !d) continue;
-            ctx.beginPath();
-            let started = false;
-            for (let s = 0; s <= 24; s++) {
-              const pt = interpolateGreatCircle(o.lat, o.lon, d.lat, d.lon, s / 24);
-              const p = project3D(pt.lat, pt.lon, cx, cy, R, st.rotLat, st.rotLon);
-              if (p.z > 0) {
-                if (!started) {
-                  ctx.moveTo(p.x, p.y);
-                  started = true;
-                } else {
-                  ctx.lineTo(p.x, p.y);
-                }
-              } else {
-                started = false;
-              }
-            }
-            ctx.stroke();
-          }
-          ctx.restore();
         }
 
         ctx.restore();
@@ -796,32 +759,6 @@ export function InteractiveCargoGlobe({
         }
       }
 
-      // Live SimConnect breadcrumb trail
-      if (liveTrail && liveTrail.length > 1) {
-        ctx.save();
-        ctx.strokeStyle = '#22D3EE';
-        ctx.shadowColor = 'rgba(34, 211, 238, 0.65)';
-        ctx.shadowBlur = 10;
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        let started = false;
-        for (const pt of liveTrail) {
-          const p = proj(pt.lat, pt.lon, 1.02);
-          if (p.z > 0) {
-            if (!started) {
-              ctx.moveTo(p.x, p.y);
-              started = true;
-            } else {
-              ctx.lineTo(p.x, p.y);
-            }
-          } else {
-            started = false;
-          }
-        }
-        ctx.stroke();
-        ctx.restore();
-      }
-
       // Live SimConnect aircraft marker
       if (liveTelemetry) {
         const p = proj(liveTelemetry.lat, liveTelemetry.lon, 1.025);
@@ -855,9 +792,7 @@ export function InteractiveCargoGlobe({
     flight,
     carrier,
     liveTelemetry,
-    liveTrail,
     showSolar,
-    showTracks,
     geoPolygons,
     isHighResGeo,
     focusedCity,
