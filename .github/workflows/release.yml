@@ -1,0 +1,59 @@
+name: Build & Release
+
+# Runs when you push a version tag like v0.1.1
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      # Takes the version from your tag (v0.1.1 -> 0.1.1) and fills in your update address + public key.
+      - name: Prepare release config
+        shell: bash
+        env:
+          UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
+        run: |
+          node -e "
+            const fs = require('fs');
+            const p = 'src-tauri/tauri.conf.json';
+            const c = JSON.parse(fs.readFileSync(p, 'utf8'));
+            c.version = process.env.GITHUB_REF_NAME.replace(/^v/, '');
+            c.plugins.updater.pubkey = process.env.UPDATER_PUBKEY;
+            c.plugins.updater.endpoints = ['https://github.com/' + process.env.GITHUB_REPOSITORY + '/releases/latest/download/latest.json'];
+            fs.writeFileSync(p, JSON.stringify(c, null, 2));
+          "
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          LIBCLANG_PATH: 'C:\Program Files\LLVM\bin'
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: 'FS Freight Ops ${{ github.ref_name }}'
+          releaseBody: 'See the assets below to download the installer.'
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true
